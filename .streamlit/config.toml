@@ -1,0 +1,15 @@
+# Streamlit theme. Palette: "ink on paper" with a steel-blue primary and an
+# amber signal colour reserved for things that need attention (approvals, anomalies).
+[theme]
+base = "light"
+primaryColor = "#2E6A8E"
+backgroundColor = "#F6F8F9"
+secondaryBackgroundColor = "#E9EEF1"
+textColor = "#18212B"
+
+[server]
+# Upload limits etc. are not needed; keep the defaults small and safe.
+maxUploadSize = 5
+
+[browser]
+gatherUsageStats = false

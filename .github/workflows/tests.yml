@@ -1,0 +1,12 @@
+# Runs on every push. Fully offline: fake LLM, TF-IDF embeddings, reference labels.
+name: tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+      - run: uv run pytest -v
+      - run: uv run lens-generate-data && uv run lens-pipeline --reference-labels && uv run python -m evals.themes_eval

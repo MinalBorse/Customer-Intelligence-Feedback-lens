@@ -1,0 +1,40 @@
+[project]
+name = "feedback-lens"
+version = "0.1.0"
+description = "Customer feedback intelligence: LLM batch classification, theme discovery, trend alerts and a cited Q&A agent."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "langchain>=1.4.6",
+    "langchain-openai>=1.7.2",
+    "langgraph>=1.2.15",
+    "langgraph-checkpoint-sqlite>=3.1.2",
+    "numpy>=2.5.4",
+    "pandas>=3.0.6",
+    "plotly>=7.1.0",
+    "pydantic>=2.14.1",
+    "python-dotenv>=1.2.4",
+    "rank-bm25>=0.2.2",
+    "requests>=2.34.2",
+    "scikit-learn>=1.9.1",
+    "sqlglot>=30.23.0",
+    "streamlit>=1.66.0",
+    "tabulate>=0.10.0",
+]
+
+[project.scripts]
+lens-generate-data = "feedback_lens.data.generate_feedback:main"
+lens-pipeline = "feedback_lens.pipeline.run:main"
+
+[build-system]
+requires = ["uv_build>=0.11.7,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::UserWarning:pydantic"]
