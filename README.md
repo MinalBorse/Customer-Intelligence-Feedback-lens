@@ -4,7 +4,7 @@
 > sentiment, topics, discovered themes and early-warning alerts. You can then ask questions in plain
 > English and get answers whose **citations are verified by code**.
 
-![Python](https://img.shields.io/badge/python-3.12-blue) ![LangGraph](https://img.shields.io/badge/LangGraph-agent-1C3C3C) ![scikit-learn](https://img.shields.io/badge/scikit--learn-clustering-F7931E) ![Streamlit](https://img.shields.io/badge/Streamlit-UI-FF4B4B) ![Tests](https://img.shields.io/badge/tests-13%20passing-2E6A8E)
+![Python](https://img.shields.io/badge/python-3.12-blue) ![LangGraph](https://img.shields.io/badge/LangGraph-agent-1C3C3C) ![scikit-learn](https://img.shields.io/badge/scikit--learn-clustering-F7931E) ![Streamlit](https://img.shields.io/badge/Streamlit-UI-FF4B4B) ![Tests](https://img.shields.io/badge/tests-14%20passing-2E6A8E)
 
 Portfolio project 3 of the **Turing College AI Engineering** course. The three projects share one
 fictional company, NordCart, and its planted business problems:
@@ -39,6 +39,19 @@ The demo data has three planted incidents that the system must find on its own:
 
 The data is messy on purpose: typos, lowercase rants, emojis, sarcastic 5-star complaints, copy-paste
 duplicates, emails and phone numbers, and **16 reviews containing prompt injections** aimed at the classifier.
+
+
+### Results at a glance (real run, 16 October 2026)
+
+| What was measured | Result |
+|---|---|
+| Planted incidents found as their own theme | **99–100%** of each incident's feedback in one theme (offline baseline: 42–70%) |
+| Sentiment accuracy (GPT-5 nano, few-shot) | **95.3%** |
+| Topic accuracy, micro F1 (GPT-5 mini, few-shot) | **0.92** (nano: 0.79) |
+| Prompt injections caught | **16 of 16** by the cleaning step; the AI flagged 15/16 (nano) and 16/16 (mini) as a second layer |
+| Cost to classify 1,000 feedback items | **$0.027** (nano) · $0.131 (mini) |
+
+Details and interpretation in [section 7](#7-evaluation).
 
 ---
 
@@ -188,6 +201,55 @@ rather than hiding it. A test proves an invented citation (`#424242`) is caught 
 
 The classification eval answers the business question *"is the cheapest model good enough?"* with a
 table of F1 against cost per 1,000 items. That's the kind of trade-off reasoning interviewers look for.
+
+
+### Results from a real run (16 October 2026)
+
+All figures come from `evals/` run against the hidden ground truth of the 5,312 generated feedback items.
+The full reports are in [docs/results](docs/results).
+
+**Theme discovery** (`evals.themes_eval`, embeddings `qwen/qwen3-embedding-8b`)
+
+| Planted incident | Items | Theme the clustering found (named by the AI) | Share in that one theme |
+|---|---|---|---|
+| App payment bug (March 2026) | 180 | "Pay Now Button Unresponsive" | **99%** |
+| Courier strike, Poland (January 2026) | 158 | "Damaged parcels on arrival" | **100%** |
+| Electronics price increase (from May 2026) | 359 | "Sudden 12% Price Hike" | **99%** |
+
+Overall agreement with the true themes: ARI 0.33, NMI 0.52, purity 66%.
+
+- **Embedding the English summaries works:** with the offline TF-IDF baseline on raw text, the same incidents
+  were split by language (only 42–70% in one theme). With summary embeddings, German, French, Polish and English
+  complaints about the same problem land together.
+- **Weakness:** the courier-strike items share a theme with ordinary delivery complaints, so the AI named it after
+  the majority ("Damaged parcels on arrival"). The moderate overall ARI has the same cause: everyday topics overlap
+  more than incidents do.
+
+**Classification** (`evals.classification_eval`, stratified sample of 300 items including all 16 planted injections)
+
+| Variant | Sentiment accuracy | Sentiment macro F1 | Topic micro F1 | Topic macro F1 | Language accuracy | Injection recall | Cost per 1,000 items | Time (300 items) |
+|---|---|---|---|---|---|---|---|---|
+| GPT-5 nano, zero-shot | **0.957** | **0.904** | 0.735 | 0.683 | 0.947 | 0.81 | $0.027 | 26 s |
+| GPT-5 nano, few-shot | 0.953 | 0.872 | 0.785 | 0.721 | 0.947 | 0.94 | $0.027 | 26 s |
+| GPT-5 mini, few-shot | 0.927 | 0.750 | **0.919** | **0.813** | **0.993** | **1.00** | $0.131 | 25 s |
+
+Every variant labelled 100% of the items (no dropped or invented ids).
+
+**What these numbers show**
+
+1. **Few-shot examples improve the cheap model for free:** topic F1 +5 points and injection recall 13 → 15 of 16,
+   at the same cost. Measured prompt engineering, not guesswork.
+2. **The stronger model is clearly better at topics** (+13 points of micro F1). Topics drive the trend alerts, so
+   this matters most for the product.
+3. **Surprise: GPT-5 mini is weaker on sentiment**, mainly on mixed reviews (macro F1 0.75). The generated "neutral"
+   reviews combine a positive and a negative sentence; mini tends to pick a side. This is partly a ground-truth
+   definition question: a useful finding for how labels should be defined.
+4. **Security holds either way:** the regex check in the cleaning step quarantined all 16 injections before any AI
+   saw them; the AI's own `suspicious` flag is the second layer.
+5. **Cost is not the constraint:** classifying all ~5,200 items costs about $0.14 with nano or $0.68 with mini.
+
+**Model choice.** Default: GPT-5 nano with few-shot prompts (95% sentiment, 0.79 topic F1, lowest cost). For the most
+reliable topic trends, set `CLASSIFY_MODEL=openai/gpt-5-mini` in `.env`. The trade-off is documented above.
 
 ---
 
